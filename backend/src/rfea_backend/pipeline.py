@@ -114,6 +114,7 @@ class Session:
             "edge_bins": det.edge_bins,
             "rho": trk.rho, "max_gap": trk.max_gap, "min_rows": trk.min_rows,
             "max_widen": trk.max_widen, "contain_share": trk.contain_share,
+            "split": trk.split, "median": trk.median, "min_bins_piece": trk.min_bins_piece,
             "n_fft": self.wf_cfg.n_fft, "row_samples": self.wf_cfg.row_samples,
             "frames_per_row": FRAMES_PER_ROW,
         }  # fmt: skip
@@ -263,7 +264,7 @@ class Session:
     def _log(self, tr: Track, sig: _Signal, t: float, wall: float) -> None:
         sig.logged = True
         fs, n, f0 = self.source.sample_rate, self.wf_cfg.n_fft, self.source.center_freq
-        lo, hi = protocol.bins_to_hz(tr.k1, tr.k2, n, f0, fs)
+        lo, hi = protocol.bins_to_hz(*tr.box(), n, f0, fs)
         band = sig.band
         bw = self.classifier.bandwidth if self.classifier else None
         event = {
@@ -290,7 +291,7 @@ class Session:
 
     def _track_item(self, tr: Track, fs: float) -> dict:
         n, f0 = self.wf_cfg.n_fft, self.source.center_freq
-        f_lo, f_hi = protocol.bins_to_hz(tr.k1, tr.k2, n, f0, fs)
+        f_lo, f_hi = protocol.bins_to_hz(*tr.box(), n, f0, fs)
         return {
             "id": tr.id,
             "f_lo_hz": f_lo,
