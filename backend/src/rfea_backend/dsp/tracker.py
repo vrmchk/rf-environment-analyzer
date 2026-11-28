@@ -2,11 +2,14 @@
 
 An interval joins the active track with the largest frequency IoU, if that IoU >= rho
 (one interval per track, best pairs first); the track takes the interval's bounds.
-A track left without an interval is still continued, with its own bounds kept, when an
-interval of the row contains it entirely: two neighboring signals whose intervals merge in
-some rows (the detector bridges gaps of up to merge_gap bins) then keep their tracks
-instead of one of them being closed and reopened as a second event. An interval that
-matched no track opens a new track unless it contains an active track. A track that gets
+A confirmed track left without an interval is still continued, with its own bounds kept,
+when an interval of the row contains it (holds at least `contain_share` of its bins): two
+neighboring signals whose intervals merge in some rows (the detector bridges gaps of up to
+merge_gap bins) then keep their tracks instead of one of them being closed and reopened as
+a second event. Likewise a confirmed track does not take the bounds of an interval more
+than `max_widen` times its own width: that is the track merged with a neighbor, and the
+frame drawn from the bounds would cover both. An interval that matched no track opens a
+new track unless it contains a confirmed track. A track that gets
 no interval for more than `max_gap` rows is closed. Tracks seen in fewer than `min_rows`
 rows are noise: they are not shown and do not go to the event log.
 """
@@ -28,6 +31,8 @@ class TrackerConfig:
     rho: float = 0.5
     max_gap: int = 5  # rows (0.25 s at 20 rows/s)
     min_rows: int = 3
+    max_widen: float | None = 1.5  # None: a track always takes its interval's bounds
+    contain_share: float = 0.9  # share of a track's bins an interval must hold to contain it
 
 
 @dataclass
@@ -53,8 +58,10 @@ def iou(a: tuple[int, int], b: tuple[int, int]) -> float:
     return inter / union
 
 
-def contains(outer: tuple[int, int], inner: tuple[int, int]) -> bool:
-    return outer[0] <= inner[0] and inner[1] <= outer[1]
+def contains(outer: tuple[int, int], inner: tuple[int, int], share: float = 1.0) -> bool:
+    """At least `share` of the inner interval's bins lie inside the outer one."""
+    inter = max(0, min(outer[1], inner[1]) - max(outer[0], inner[0]) + 1)
+    return inter >= share * (inner[1] - inner[0] + 1)
 
 
 class Tracker:
@@ -78,21 +85,30 @@ class Tracker:
         )  # fmt: skip
         matched_tracks: set[int] = set()
         matched_intervals: set[int] = set()
+        holders: set[int] = set()  # intervals that hold a confirmed track with its own bounds
         for score, tid, j in pairs:
             if score < self.cfg.rho:
                 break
             if tid in matched_tracks or j in matched_intervals:
                 continue
             t = self.active[tid]
-            t.k1, t.k2 = intervals[j]
+            k1, k2 = intervals[j]
+            if (self.cfg.max_widen is not None and self.confirmed(t)
+                    and k2 - k1 + 1 > self.cfg.max_widen * (t.k2 - t.k1 + 1)):  # fmt: skip
+                # merged with a neighbor in this row: bounds kept, the interval opens nothing
+                self._continue(t, row, p_db, noise_db)
+                matched_tracks.add(tid)
+                holders.add(j)
+                continue
+            t.k1, t.k2 = k1, k2
             self._continue(t, row, p_db, noise_db)
             matched_tracks.add(tid)
             matched_intervals.add(j)
-        holders: set[int] = set()  # intervals that contain a confirmed track
         for tid, t in self.active.items():
             if not self.confirmed(t):  # pieces of a signal still taking shape are not kept
                 continue
-            inside = [j for j, iv in enumerate(intervals) if contains(iv, (t.k1, t.k2))]
+            inside = [j for j, iv in enumerate(intervals)
+                      if contains(iv, (t.k1, t.k2), self.cfg.contain_share)]  # fmt: skip
             holders.update(inside)
             if inside and tid not in matched_tracks:
                 self._continue(t, row, p_db, noise_db)  # bounds kept

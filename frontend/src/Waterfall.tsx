@@ -18,17 +18,13 @@ interface Scale {
   rowsPerS: number
 }
 
-interface Box extends TrackItem {
-  t1: number // scene time of the last row it was seen in
-}
-
 const STATE_COLOR: Record<TrackItem['state'], string> = {
   observing: '#ffd166',
   identified: '#06d6a0',
   unknown: '#ef476f',
 }
 
-function boxLabel(b: Box): string {
+function boxLabel(b: TrackItem): string {
   if (b.state === 'observing') return `observing ${b.n_frames}`
   const conf = b.confidence === null ? '' : ` ${(b.confidence * 100).toFixed(0)}%`
   return b.state === 'unknown' ? `unknown${conf}` : `${b.label}${conf}`
@@ -42,7 +38,7 @@ export const Waterfall = forwardRef<WaterfallHandle, { rowsPerS: number }>(funct
 ) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
-  const boxes = useRef(new Map<number, Box>())
+  const boxes = useRef(new Map<number, TrackItem>())
   const band = useRef({ f0: 0, fs: 1 })
   const [scale, setScale] = useState<Scale | null>(null)
   const [now, setNow] = useState(0)
@@ -112,7 +108,7 @@ export const Waterfall = forwardRef<WaterfallHandle, { rowsPerS: number }>(funct
       setNow(row.t)
     },
     pushTracks(msg: TracksMessage) {
-      for (const tr of msg.tracks) boxes.current.set(tr.id, { ...tr, t1: msg.t })
+      for (const tr of msg.tracks) boxes.current.set(tr.id, tr)
       drawOverlay(msg.t)
     },
     clear() {

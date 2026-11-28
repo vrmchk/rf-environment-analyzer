@@ -48,7 +48,7 @@ def bins_to_hz(k1: int, k2: int, n: int, f0_hz: float, fs_hz: float) -> tuple[fl
 
 
 def tracks(row: int, t: float, items: list[dict]) -> dict:
-    """Frames on the display after this row; items: id, f_lo_hz, f_hi_hz, t0, state,
+    """Frames on the display after this row; items: id, f_lo_hz, f_hi_hz, t0, t1, state,
     label, confidence, n_frames."""
     return {"type": "tracks", "row": row, "t": t, "tracks": items}
 

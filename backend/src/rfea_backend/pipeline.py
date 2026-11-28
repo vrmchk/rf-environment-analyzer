@@ -109,9 +109,11 @@ class Session:
         det, trk = self.detector, TrackerConfig()
         return asdict(self.params) | {
             "merge_gap": det.merge_gap, "min_bins": det.min_bins, "sidelobe_db": det.sidelobe_db,
+            "sidelobe_gap": det.sidelobe_gap,
             "smooth_rows": det.smooth_rows, "smooth_bins": det.smooth_bins,
             "edge_bins": det.edge_bins,
             "rho": trk.rho, "max_gap": trk.max_gap, "min_rows": trk.min_rows,
+            "max_widen": trk.max_widen, "contain_share": trk.contain_share,
             "n_fft": self.wf_cfg.n_fft, "row_samples": self.wf_cfg.row_samples,
             "frames_per_row": FRAMES_PER_ROW,
         }  # fmt: skip
@@ -294,6 +296,7 @@ class Session:
             "f_lo_hz": f_lo,
             "f_hi_hz": f_hi,
             "t0": tr.first_row * self.wf_cfg.row_samples / fs,  # start of its first row
+            "t1": (tr.last_row + 1) * self.wf_cfg.row_samples / fs,  # end of its last row
             "state": str(tr.state),
             "label": tr.label,
             "confidence": tr.confidence,

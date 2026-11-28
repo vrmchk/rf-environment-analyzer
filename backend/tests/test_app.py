@@ -50,7 +50,7 @@ def test_session_streams_rows_until_the_scene_ends(client) -> None:
         [box] = tracks[2]["tracks"]
         assert box["f_lo_hz"] < 100.1e6 < box["f_hi_hz"]
         assert box["f_hi_hz"] - box["f_lo_hz"] < 20e3  # a tone, widened by the smoothing
-        assert box["t0"] == 0 and box["n_frames"] > 0
+        assert box["t0"] == 0 and box["t1"] == tracks[2]["t"] and box["n_frames"] > 0
         # the untrained model either decides or the signal is logged as unknown at the end
         [event] = events
         assert event["track_id"] == box["id"]
