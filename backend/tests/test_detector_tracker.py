@@ -81,52 +81,71 @@ def test_tracker_opens_a_new_track_when_overlap_is_small() -> None:
     assert sorted(tr.active) == [1, 2]
 
 
-def test_neighbors_merged_into_one_interval_keep_their_tracks() -> None:
-    tr = Tracker(TrackerConfig(rho=0.5, max_gap=1, min_rows=3))
+def confirmed_tracker(*bounds: tuple[int, int], **cfg) -> Tracker:
+    tr = Tracker(TrackerConfig(rho=0.5, max_gap=1, min_rows=3, **cfg))
     for row in range(3):
-        tr.update(row, [(100, 300), (310, 340)])  # a wide signal and a narrow neighbor
+        tr.update(row, list(bounds))
+    return tr
+
+
+def test_neighbors_merged_into_one_interval_keep_their_tracks() -> None:
+    tr = confirmed_tracker((100, 300), (310, 340))  # a wide signal and a narrow neighbor
     wide, narrow = tr.active.values()
     for row in range(3, 8):  # their intervals merge for longer than max_gap
-        closed = tr.update(row, [(100, 340)])
-        assert closed == []
+        assert tr.update(row, [(100, 340)]) == []
     assert list(tr.active) == [wide.id, narrow.id]  # no third track for the merged interval
-    assert (narrow.k1, narrow.k2, narrow.last_row) == (310, 340, 7)  # bounds kept
-    assert (wide.k1, wide.k2) == (100, 340)  # the IoU match takes the interval
+    assert wide.box() == (100, 300) and narrow.box() == (310, 340)  # bounds kept
+    assert (wide.last_row, narrow.last_row) == (7, 7)
     tr.update(8, [(100, 300), (310, 340)])
-    assert (wide.k1, wide.k2, narrow.k1, narrow.k2) == (100, 300, 310, 340)
+    assert (wide.box(), narrow.box()) == ((100, 300), (310, 340))
 
 
-def test_a_track_keeps_its_bounds_in_an_interval_merged_with_a_neighbor() -> None:
-    tr = Tracker(TrackerConfig(rho=0.5, max_gap=1, min_rows=3))
-    for row in range(3):
-        tr.update(row, [(100, 200)])  # a confirmed signal
+def test_a_merged_interval_is_cut_and_the_neighbor_gets_its_track() -> None:
+    tr = confirmed_tracker((100, 200))
     [t] = tr.active.values()
     # a neighbor appears right next to it and the two merge (IoU 101/201 >= rho)
     for row in range(3, 6):
         assert tr.update(row, [(100, 300)]) == []
-        assert (t.k1, t.k2, t.last_row) == (100, 200, row)  # continued, bounds kept
-    assert list(tr.active) == [t.id]  # the merged interval opens no track
-    tr.update(6, [(100, 200), (215, 300)])  # they separate: the neighbor gets its own
-    assert (t.k1, t.k2) == (100, 200) and len(tr.active) == 2
-    # the rule before: the track took the merged bounds
-    old = Tracker(TrackerConfig(rho=0.5, max_gap=1, min_rows=3, max_widen=None))
-    for row in range(4):
-        old.update(row, [(100, 200)] if row < 3 else [(100, 300)])
+        assert t.box() == (100, 200) and t.last_row == row  # continued, bounds kept
+    [_, neighbor] = tr.active.values()  # opened on the part outside the track, row 3
+    assert neighbor.box() == (201, 300) and tr.confirmed(neighbor)
+    # before: the track took the merged bounds, the neighbor had no track
+    old = confirmed_tracker((100, 200), max_widen=None, split=False, median=False)
+    old.update(3, [(100, 300)])
     assert [(x.k1, x.k2) for x in old.active.values()] == [(100, 300)]
 
 
+def test_a_part_that_is_a_side_lobe_of_the_track_opens_nothing() -> None:
+    p = row_with([(100, 200)], level=30.0)
+    p[201:260] = 12.0  # merged into the interval, 18 dB weaker: the track's side lobe
+    tr = confirmed_tracker((100, 200))
+    tr.update(3, [(100, 259)], p, 0.0)
+    assert len(tr.active) == 1
+    p[201:260] = 25.0  # a neighbor of comparable strength
+    tr.update(4, [(100, 259)], p, 0.0)
+    assert len(tr.active) == 2
+
+
 def test_containment_tolerates_an_interval_a_little_narrower_than_the_track() -> None:
-    tr = Tracker(TrackerConfig(rho=0.5, max_gap=1, min_rows=3))
-    for row in range(3):
-        tr.update(row, [(100, 200)])
-    [t] = tr.active.values()
     # merged with a wide neighbor, the interval starts 2 bins inside the track (IoU < rho)
+    tr = confirmed_tracker((100, 200))
+    t = tr.active[1]
     tr.update(3, [(102, 400)])
-    assert list(tr.active) == [t.id] and (t.k1, t.k2, t.last_row) == (100, 200, 3)
-    strict = Tracker(TrackerConfig(rho=0.5, max_gap=1, min_rows=3, contain_share=1.0))
-    for row in range(4):
-        strict.update(row, [(100, 200)] if row < 3 else [(102, 400)])
-    assert len(strict.active) == 2  # the merged interval opened a second track
+    assert t.box() == (100, 200) and t.last_row == 3
+    assert [x.box() for x in tr.active.values()] == [(100, 200), (201, 400)]
+    strict = confirmed_tracker((100, 200), contain_share=1.0)
+    strict.update(3, [(102, 400)])
+    assert [x.box() for x in strict.active.values()] == [(100, 200), (102, 400)]
+
+
+def test_bounds_are_the_median_over_rows() -> None:
+    tr = confirmed_tracker((100, 200))
+    t = tr.active[1]
+    tr.update(3, [(100, 200)])
+    tr.update(4, [(110, 160)])  # the last row of a fading signal
+    assert (t.k1, t.k2) == (110, 160) and t.box() == (100, 200)
+    tr.update(5, [(100, 160)])  # IoU with the box 61/101; with the last row it would be 51/101
+    assert t.last_row == 5
 
 
 def test_pieces_of_a_new_signal_are_not_kept_by_containment() -> None:
