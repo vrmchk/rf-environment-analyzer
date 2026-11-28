@@ -32,12 +32,14 @@ export interface ErrorMessage {
 
 export type TrackState = 'observing' | 'identified' | 'unknown'
 
-// A frame on the display; t0 is the scene time of its first row.
+// A frame on the display: t0 is the scene time of the start of its first row, t1 of the end of
+// the last row the signal was seen in (the track lives a few rows longer, see tracker.py).
 export interface TrackItem {
   id: number
   f_lo_hz: number
   f_hi_hz: number
   t0: number
+  t1: number
   state: TrackState
   label: string | null
   confidence: number | null

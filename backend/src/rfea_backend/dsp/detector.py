@@ -7,8 +7,11 @@ are dropped as noise spikes. Connectivity in time is the tracker's job (tracker.
 
 Strong linearly modulated signals have spectral side lobes above the threshold next to the
 main lobe. An interval whose peak is at least `sidelobe_db` below that of a neighbor no
-farther away than the neighbor's own width is taken as its side lobe and dropped. The
-price: a separate weak signal right next to a much stronger one is not detected.
+more than `sidelobe_gap` free bins away is taken as its side lobe and dropped. The price: a
+separate weak signal right next to a much stronger one is not detected. On the scenes the
+side lobes lay 9-15 bins from the main lobe; the first version of the rule reached as far
+as the neighbor's own width (up to ~150 bins) and also dropped weak signals tens of kHz
+away, for as long as the strong one was on the air.
 
 Near the threshold the spectrum of a weak signal flickers from row to row and breaks into
 pieces, each of which would become a track and an event. So detection runs on a smoothed
@@ -34,6 +37,7 @@ class DetectorConfig:
     merge_gap: int = 8  # free bins bridged inside one signal (~8 kHz)
     min_bins: int = 3  # ~3 kHz at 977 Hz per bin
     sidelobe_db: float = 10.0
+    sidelobe_gap: int | None = 16  # free bins; None: as far as the neighbor's width (v1)
     smooth_rows: float = 1.0  # time constant of the exponential average, rows (1 = none)
     smooth_bins: int = 5  # width of the moving average over frequency (1 = none)
     edge_bins: int = 8  # bins ignored at each band edge (anti-aliasing roll-off)
@@ -79,7 +83,8 @@ def detect(p_db: np.ndarray, cfg: DetectorConfig) -> tuple[float, list[tuple[int
         iv for j, iv in enumerate(found)
         if not any(
             peaks[i] - peaks[j] >= cfg.sidelobe_db
-            and _gap(found[i], iv) <= found[i][1] - found[i][0] + 1
+            and _gap(found[i], iv) <= (found[i][1] - found[i][0] + 1 if cfg.sidelobe_gap is None
+                                      else cfg.sidelobe_gap)
             for i in range(len(found)) if i != j
         )
     ]  # fmt: skip
