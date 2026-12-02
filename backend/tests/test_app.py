@@ -65,7 +65,7 @@ def test_session_streams_rows_until_the_scene_ends(client) -> None:
         peak = int(np.argmax(np.frombuffer(r["levels"], dtype=np.uint8)))
         assert abs(peak - (512 + round(100e3 / 1e6 * 1024))) <= 1
 
-    # the session and its event are in the log (FR-9, FR-10) and exported (FR-12)
+    # the session and its event are in the log (FR-8, FR-9) and exported (FR-11)
     [s] = client.get("/api/sessions").json()
     assert s["id"] == started["session_id"] and s["end_reason"] == "finished"
     assert s["n_events"] == 1 and s["params"]["gamma_db"] == 3 and s["params"]["rho"] == 0.5

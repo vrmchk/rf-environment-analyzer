@@ -47,6 +47,18 @@ class Repo:
             if row is not None:
                 row.ended_at, row.end_reason, row.error = datetime.now(UTC), reason, error
 
+    def close_interrupted(self) -> int:
+        """Close the sessions a stopped server left open; called on startup, when none runs.
+        ended_at is the last event's decision time, the last moment the log shows the session
+        alive (the server's start may be days later); without events, the start time."""
+        with DbSession(self.engine) as db, db.begin():
+            rows = db.scalars(select(SessionRow).where(SessionRow.ended_at.is_(None))).all()
+            for row in rows:
+                last = db.scalar(select(func.max(EventRow.decided_at))
+                                 .where(EventRow.session_id == row.id))  # fmt: skip
+                row.ended_at, row.end_reason = last or row.started_at, "interrupted"
+            return len(rows)
+
     def add_event(self, e: dict) -> None:
         values = {k: e[k] for k in EVENT_COLUMNS}
         values["detected_at"] = _dt(values["detected_at"])
@@ -77,7 +89,7 @@ class Repo:
             return [_event_dict(r) for r in rows]
 
     def events_csv(self, sid: str) -> str | None:
-        """FR-12: UTF-8, comma, dot decimals, ISO 8601; scene and parameters as # comments."""
+        """FR-11: UTF-8, comma, dot decimals, ISO 8601; scene and parameters as # comments."""
         s = self.get_session(sid)
         if s is None:
             return None

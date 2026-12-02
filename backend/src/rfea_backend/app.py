@@ -63,6 +63,7 @@ def create_app(settings: Settings | None = None, realtime: bool = True) -> FastA
     db_error: str | None = None
     try:
         repo.migrate()
+        repo.close_interrupted()  # before any connection: an open session was cut off
     except (SQLAlchemyError, OSError) as e:
         db_error = f"{type(e).__name__}: {e}"
 

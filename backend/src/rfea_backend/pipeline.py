@@ -39,9 +39,9 @@ FRAMES_PER_ROW = 4
 
 @dataclass(frozen=True)
 class SessionParams:
-    gamma_db: float = 3.0  # detection threshold over noise (FR-7), chosen by FR-13
-    tau: float = 0.95  # confidence threshold of the stopping rule (FR-8)
-    k_max: int = 20  # max frames per signal (FR-8)
+    gamma_db: float = 3.0  # detection threshold over noise (FR-6), chosen by FR-12
+    tau: float = 0.95  # confidence threshold of the stopping rule (FR-7)
+    k_max: int = 20  # max frames per signal (FR-7)
 
 
 class EndReason(StrEnum):
@@ -89,7 +89,7 @@ class Session:
         self.source = source
         self.emit = emit
         self.classifier = classifier
-        # gamma comes from the session parameters (FR-7); the rest from the defaults
+        # gamma comes from the session parameters (FR-6); the rest from the defaults
         self.detector = replace(detector or DetectorConfig(), gamma_db=params.gamma_db)
         self.wf_cfg = waterfall or WaterfallConfig()
         self.realtime = realtime
@@ -105,7 +105,7 @@ class Session:
         self._thread = threading.Thread(target=self._run, name=f"session-{self.id}", daemon=True)
 
     def stored_params(self) -> dict:
-        """Everything that shapes the session's results, for the session row (FR-9)."""
+        """Everything that shapes the session's results, for the session row (FR-8)."""
         det, trk = self.detector, TrackerConfig()
         return asdict(self.params) | {
             "merge_gap": det.merge_gap, "min_bins": det.min_bins, "sidelobe_db": det.sidelobe_db,

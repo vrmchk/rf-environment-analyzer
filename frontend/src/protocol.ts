@@ -53,7 +53,7 @@ export interface TracksMessage {
   tracks: TrackItem[]
 }
 
-// A log entry (FR-10): written when the stopping rule decides or the signal is lost.
+// A log entry (FR-9): written when the stopping rule decides or the signal is lost.
 export interface EventMessage {
   type: 'event'
   session_id: string
@@ -104,7 +104,7 @@ export interface SessionSummary {
   scene: string
   started_at: string
   ended_at: string | null
-  end_reason: 'finished' | 'stopped' | 'error' | null
+  end_reason: 'finished' | 'stopped' | 'error' | 'interrupted' | null // interrupted: server stopped mid-session
   n_events: number
   params: Record<string, number>
   model: { classes?: string[]; temperature?: number; commit?: string | null } | null

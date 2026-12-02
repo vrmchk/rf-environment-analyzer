@@ -1,4 +1,4 @@
-"""Wideband scenes for Virtual Source (FR-4) in SigMF, with reference annotations.
+"""Wideband scenes for Virtual Source (FR-3) in SigMF, with reference annotations.
 
 A scene is a complex baseband recording at SCENE_FS = 1 MHz with several narrowband signals
 at different frequencies and times over white noise. Every signal is built like a training
