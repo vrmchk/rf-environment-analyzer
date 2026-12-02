@@ -26,7 +26,8 @@ class SessionRow(Base):
     model: Mapped[dict] = mapped_column(Json)  # commit, sha256 of model.pt, T*, ...
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    end_reason: Mapped[str | None] = mapped_column(String(20))  # finished / stopped / error
+    # finished / stopped / error, or interrupted: closed on startup after the server stopped
+    end_reason: Mapped[str | None] = mapped_column(String(20))
     error: Mapped[str | None] = mapped_column(Text)
 
     events: Mapped[list[EventRow]] = relationship(back_populates="session")

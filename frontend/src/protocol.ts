@@ -104,7 +104,7 @@ export interface SessionSummary {
   scene: string
   started_at: string
   ended_at: string | null
-  end_reason: 'finished' | 'stopped' | 'error' | null
+  end_reason: 'finished' | 'stopped' | 'error' | 'interrupted' | null // interrupted: server stopped mid-session
   n_events: number
   params: Record<string, number>
   model: { classes?: string[]; temperature?: number; commit?: string | null } | null

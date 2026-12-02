@@ -7,7 +7,9 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import text
 
+from rfea_backend.app import create_app
 from rfea_backend.db.repo import Repo
+from rfea_backend.settings import Settings
 
 EVENT = {
     "session_id": "s1", "track_id": 7, "detected_at_s": 1.5, "decided_at_s": 1.75,
@@ -37,15 +39,63 @@ def roundtrip(repo: Repo) -> None:
     assert repo.events_csv("missing") is None
 
 
+def utc(v: str) -> datetime:
+    """SQLite drops the time zone; PostgreSQL keeps it."""
+    d = datetime.fromisoformat(v)
+    return d.replace(tzinfo=UTC) if d.tzinfo is None else d.astimezone(UTC)
+
+
+def interrupted_on_startup(url: str, tmp_path) -> None:
+    """Sessions left open by a stopped server are closed when the app is created."""
+    repo = Repo(url)
+    repo.migrate()
+    t0 = datetime(2026, 11, 25, 12, tzinfo=UTC)
+    for sid in ("with-events", "no-events", "finished"):
+        repo.create_session(sid, "demo", "ab" * 32, {}, {}, t0)
+    repo.add_event(EVENT | {"session_id": "with-events"})
+    repo.add_event(EVENT | {"session_id": "with-events", "track_id": 8,
+                            "decided_at": "2026-11-25T12:00:03+00:00"})  # fmt: skip
+    repo.end_session("finished", "finished", None)
+    before = repo.get_session("finished")
+    create_app(Settings(scenes_dir=tmp_path, model_dir=tmp_path / "no-model", database_url=url),
+               realtime=False)  # fmt: skip
+    s = {x["id"]: x for x in repo.list_sessions()}
+    assert s["with-events"]["end_reason"] == "interrupted"
+    assert utc(s["with-events"]["ended_at"]) == datetime(2026, 11, 25, 12, 0, 3, tzinfo=UTC)
+    assert s["no-events"]["end_reason"] == "interrupted"
+    assert utc(s["no-events"]["ended_at"]) == t0
+    assert repo.get_session("finished") == before
+    assert "(interrupted)" in repo.events_csv("with-events").splitlines()[2]
+
+
+def reset_postgresql() -> Repo:
+    repo = Repo(os.environ["RFEA_TEST_DATABASE_URL"])
+    with repo.engine.begin() as c:  # start from an empty schema
+        c.execute(text("DROP TABLE IF EXISTS events, sessions, alembic_version"))
+    return repo
+
+
+needs_postgresql = pytest.mark.skipif("RFEA_TEST_DATABASE_URL" not in os.environ,
+                                      reason="no test PostgreSQL")  # fmt: skip
+
+
 def test_repo_on_sqlite(tmp_path) -> None:
     roundtrip(Repo(f"sqlite:///{(tmp_path / 'log.db').as_posix()}"))
 
 
-@pytest.mark.skipif("RFEA_TEST_DATABASE_URL" not in os.environ, reason="no test PostgreSQL")
+def test_interrupted_sessions_on_sqlite(tmp_path) -> None:
+    interrupted_on_startup(f"sqlite:///{(tmp_path / 'log.db').as_posix()}", tmp_path)
+
+
+@needs_postgresql
 def test_repo_on_postgresql_with_migrations() -> None:
-    repo = Repo(os.environ["RFEA_TEST_DATABASE_URL"])
-    with repo.engine.begin() as c:  # start from an empty schema
-        c.execute(text("DROP TABLE IF EXISTS events, sessions, alembic_version"))
+    repo = reset_postgresql()
     roundtrip(repo)
     with repo.engine.connect() as c:
         assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0001"
+
+
+@needs_postgresql
+def test_interrupted_sessions_on_postgresql(tmp_path) -> None:
+    reset_postgresql()
+    interrupted_on_startup(os.environ["RFEA_TEST_DATABASE_URL"], tmp_path)
