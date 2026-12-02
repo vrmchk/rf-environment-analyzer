@@ -107,6 +107,8 @@ export interface SessionSummary {
   end_reason: 'finished' | 'stopped' | 'error' | null
   n_events: number
   params: Record<string, number>
+  model: { classes?: string[]; temperature?: number; commit?: string | null } | null
+  error: string | null
 }
 
 export type Command =

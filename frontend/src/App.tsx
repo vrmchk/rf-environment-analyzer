@@ -1,6 +1,7 @@
 import { decode } from '@msgpack/msgpack'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { EventLog } from './EventLog'
+import { LogView } from './LogView'
 import type {
   Command,
   EventMessage,
@@ -14,6 +15,7 @@ import type {
 import { Waterfall, type WaterfallHandle } from './Waterfall'
 
 type Status = 'disconnected' | 'idle' | 'running' | 'paused'
+type Tab = 'monitor' | 'log'
 
 const DEFAULT_PARAMS: SessionParams = { gamma_db: 3, tau: 0.95, k_max: 20 }
 
@@ -30,6 +32,7 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null)
   const [events, setEvents] = useState<EventMessage[]>([])
   const [message, setMessage] = useState('')
+  const [tab, setTab] = useState<Tab>('monitor')
 
   const refreshSessions = useCallback(() => {
     fetch('/api/sessions')
@@ -136,65 +139,85 @@ export default function App() {
     </label>
   )
 
+  // Both tabs stay mounted: the WebSocket, the session and the waterfall go on while the Log
+  // tab is open.
   return (
     <div className="app">
-      <header className="panel">
+      <nav className="tabs">
         <strong>RF environment analyzer</strong>
-        <label>
-          Scene{' '}
-          <select value={scene} onChange={(e) => setScene(e.target.value)} disabled={active}>
-            {scenes.map((s) => (
-              <option key={s.name} value={s.name}>
-                {s.name} ({s.duration_s.toFixed(0)} s)
-              </option>
-            ))}
-          </select>
-        </label>
-        {numberInput('gamma_db', 'Detection, dB', 0.5)}
-        {numberInput('tau', 'Confidence τ', 0.01)}
-        {numberInput('k_max', 'Max frames', 1)}
-        <button
-          disabled={active || !scene || status === 'disconnected'}
-          onClick={() => send({ type: 'start', scene, params })}
-        >
-          Start
-        </button>
-        {status === 'paused' ? (
-          <button onClick={() => send({ type: 'resume' })}>Resume</button>
-        ) : (
-          <button disabled={status !== 'running'} onClick={() => send({ type: 'pause' })}>
-            Pause
+        {(['monitor', 'log'] as const).map((t) => (
+          <button key={t} className={tab === t ? 'active' : undefined} onClick={() => setTab(t)}>
+            {t === 'monitor' ? 'Monitor' : 'Log'}
           </button>
+        ))}
+        {tab === 'log' && (
+          <span className="status">
+            session: {status}
+            {session && active ? ` · ${session.scene}` : ''}
+          </span>
         )}
-        <button disabled={!active} onClick={() => send({ type: 'stop' })}>
-          Stop
-        </button>
-        <span className="status">
-          {status}
-          {session && active ? ` · ${session.scene}` : ''}
-          {message ? ` · ${message}` : ''}
-        </span>
-      </header>
-      <Waterfall ref={waterfall} rowsPerS={session?.rows_per_s ?? 20} />
-      <div className="panel">
-        <label>
-          Event log{' '}
-          <select value={selected ?? ''} onChange={(e) => select(e.target.value)}>
-            {sessions.map((s) => (
-              <option key={s.id} value={s.id}>
-                {new Date(s.started_at).toLocaleString()} · {s.scene} · {s.n_events} events
-                {s.end_reason ? '' : ' · running'}
-              </option>
-            ))}
-          </select>
-        </label>
-        {selected && (
-          <a className="button" href={`/api/sessions/${selected}/events.csv`} download>
-            Export CSV
-          </a>
-        )}
+      </nav>
+      <div className="tab" hidden={tab !== 'monitor'}>
+        <header className="panel">
+          <label>
+            Scene{' '}
+            <select value={scene} onChange={(e) => setScene(e.target.value)} disabled={active}>
+              {scenes.map((s) => (
+                <option key={s.name} value={s.name}>
+                  {s.name} ({s.duration_s.toFixed(0)} s)
+                </option>
+              ))}
+            </select>
+          </label>
+          {numberInput('gamma_db', 'Detection, dB', 0.5)}
+          {numberInput('tau', 'Confidence τ', 0.01)}
+          {numberInput('k_max', 'Max frames', 1)}
+          <button
+            disabled={active || !scene || status === 'disconnected'}
+            onClick={() => send({ type: 'start', scene, params })}
+          >
+            Start
+          </button>
+          {status === 'paused' ? (
+            <button onClick={() => send({ type: 'resume' })}>Resume</button>
+          ) : (
+            <button disabled={status !== 'running'} onClick={() => send({ type: 'pause' })}>
+              Pause
+            </button>
+          )}
+          <button disabled={!active} onClick={() => send({ type: 'stop' })}>
+            Stop
+          </button>
+          <span className="status">
+            {status}
+            {session && active ? ` · ${session.scene}` : ''}
+            {message ? ` · ${message}` : ''}
+          </span>
+        </header>
+        <Waterfall ref={waterfall} rowsPerS={session?.rows_per_s ?? 20} />
+        <div className="panel">
+          <label>
+            Event log{' '}
+            <select value={selected ?? ''} onChange={(e) => select(e.target.value)}>
+              {sessions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {new Date(s.started_at).toLocaleString()} · {s.scene} · {s.n_events} events
+                  {s.end_reason ? '' : ' · running'}
+                </option>
+              ))}
+            </select>
+          </label>
+          {selected && (
+            <a className="button" href={`/api/sessions/${selected}/events.csv`} download>
+              Export CSV
+            </a>
+          )}
+        </div>
+        <EventLog events={events} />
       </div>
-      <EventLog events={events} />
+      <div className="tab" hidden={tab !== 'log'}>
+        <LogView active={tab === 'log'} />
+      </div>
     </div>
   )
 }
