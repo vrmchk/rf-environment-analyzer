@@ -1,4 +1,5 @@
-"""FastAPI app: REST for lists, the event log and CSV; WebSocket /ws for control and streams.
+"""FastAPI app: REST for lists, the event log, CSV and the PDF report; WebSocket /ws for control
+and streams.
 
 Run: uv run uvicorn rfea_backend.app:create_app --factory --port 8000
 Env: RFEA_DATA_DIR (scenes in <dir>/scenes) or RFEA_SCENES_DIR; RFEA_MODEL_DIR;
@@ -12,15 +13,16 @@ from dataclasses import asdict, fields
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from sqlalchemy.exc import SQLAlchemyError
 
 from rfea_backend.api import protocol
 from rfea_backend.classify.model import Classifier, ModelError, load_classifier
 from rfea_backend.db.repo import Repo
 from rfea_backend.pipeline import Session, SessionParams
+from rfea_backend.report import session_report
 from rfea_backend.settings import Settings
-from rfea_backend.sources.virtual import META_SUFFIX, VirtualSource, list_scenes
+from rfea_backend.sources.virtual import META_SUFFIX, SceneInfo, VirtualSource, list_scenes
 
 CLIENT_QUEUE = 400  # messages; ~10 s of rows. A slow client loses the oldest ones.
 
@@ -103,6 +105,21 @@ def create_app(settings: Settings | None = None, realtime: bool = True) -> FastA
             text,
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="session-{sid}.csv"'},
+        )
+
+    @app.get("/api/sessions/{sid}/report.pdf")
+    def report_pdf(sid: str) -> Response:
+        s = repo.get_session(sid)
+        if s is None:
+            raise HTTPException(404, "session not found")
+        try:  # the scene sets the map's band; without it the map follows the events
+            scene = SceneInfo.read(settings.scenes_dir / f"{s['scene']}{META_SUFFIX}")
+        except OSError, ValueError, KeyError:
+            scene = None
+        return Response(
+            session_report(s, repo.list_events(sid), scene),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="session-{sid}.pdf"'},
         )
 
     def start(msg: dict, loop: asyncio.AbstractEventLoop) -> dict | None:

@@ -164,3 +164,100 @@ a.button {
   padding: 1px 8px;
   text-decoration: none;
 }
+
+[hidden] {
+  display: none !important;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid #2c3038;
+  padding-bottom: 6px;
+}
+
+.tabs strong {
+  margin-right: 8px;
+}
+
+.tabs button.active {
+  font-weight: bold;
+  border-bottom: 2px solid #06d6a0;
+}
+
+.tabs .status {
+  margin-left: 8px;
+  color: #a0a4ad;
+}
+
+.log-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.log-view .event-log {
+  max-height: 50vh;
+}
+
+.event-log th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.session-list {
+  max-height: 30vh;
+  overflow-y: auto;
+  border-top: 1px solid #2c3038;
+}
+
+.session-list table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-list th,
+.session-list td {
+  padding: 3px 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.session-list th:first-child,
+.session-list td:first-child {
+  text-align: left;
+}
+
+.session-list th {
+  position: sticky;
+  top: 0;
+  background: #16181d;
+  color: #a0a4ad;
+  font-weight: normal;
+}
+
+.session-list tbody tr {
+  cursor: pointer;
+}
+
+.session-list tbody tr:hover {
+  background: #22252c;
+}
+
+.session-list tr.selected {
+  background: #2c3340;
+}
+
+.session-list .empty {
+  padding: 8px;
+  color: #a0a4ad;
+}

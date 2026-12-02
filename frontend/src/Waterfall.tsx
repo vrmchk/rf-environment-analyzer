@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { VIRIDIS, cssColor } from './colormap'
 import type { Row, TrackItem, TracksMessage } from './protocol'
 
@@ -42,10 +42,12 @@ export const Waterfall = forwardRef<WaterfallHandle, { rowsPerS: number }>(funct
   const band = useRef({ f0: 0, fs: 1 })
   const [scale, setScale] = useState<Scale | null>(null)
   const [now, setNow] = useState(0)
+  const lastT = useRef(0)
 
   const span = () => HISTORY_ROWS / (rowsPerS || 20)
 
   function drawOverlay(t: number) {
+    lastT.current = t
     const o = overlay.current
     if (!o) return
     const w = o.clientWidth
@@ -80,6 +82,18 @@ export const Waterfall = forwardRef<WaterfallHandle, { rowsPerS: number }>(funct
       ctx.fillText(boxLabel(b), x0, Math.max(top - 3, 12))
     }
   }
+
+  // The frames are redrawn when the overlay changes size: the window is resized, or the Monitor
+  // tab is shown again (while hidden it has no size).
+  useEffect(() => {
+    const o = overlay.current
+    if (!o) return
+    const observer = new ResizeObserver(() => drawOverlay(lastT.current))
+    observer.observe(o)
+    return () => observer.disconnect()
+    // drawOverlay reads refs only (and rowsPerS, which a redraw on the next row picks up)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useImperativeHandle(ref, () => ({
     push(row: Row) {
