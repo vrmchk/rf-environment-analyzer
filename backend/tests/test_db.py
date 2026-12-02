@@ -37,6 +37,7 @@ def roundtrip(repo: Repo) -> None:
     assert len(data) == 3
     assert data[2].split(",")[8] == ""  # NULL label -> empty field
     assert repo.events_csv("missing") is None
+    repo.engine.dispose()
 
 
 def utc(v: str) -> datetime:
@@ -66,6 +67,7 @@ def interrupted_on_startup(url: str, tmp_path) -> None:
     assert utc(s["no-events"]["ended_at"]) == t0
     assert repo.get_session("finished") == before
     assert "(interrupted)" in repo.events_csv("with-events").splitlines()[2]
+    repo.engine.dispose()
 
 
 def reset_postgresql() -> Repo:
