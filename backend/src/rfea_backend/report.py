@@ -1,4 +1,4 @@
-"""PDF report of a session (FR-14): session details, summary, event map and event table.
+"""PDF report of a session (FR-13): session details, summary, event map and event table.
 
 Built with ReportLab: platypus for the pages and tables, reportlab.graphics for the map.
 """

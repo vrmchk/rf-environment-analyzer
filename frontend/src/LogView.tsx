@@ -6,8 +6,8 @@ import type { EventMessage, SessionSummary } from './protocol'
 const when = (iso: string | null) => (iso === null ? '—' : new Date(iso).toLocaleString())
 const num = (v: number | undefined) => (v === undefined ? '—' : String(v))
 
-// Log tab (FR-11): stored sessions, the events of one of them with filters and sorting,
-// CSV (FR-12) and PDF (FR-14) export. Data comes from REST; it is reloaded when the tab opens.
+// Log tab (FR-10): stored sessions, the events of one of them with filters and sorting,
+// CSV (FR-11) and PDF (FR-13) export. Data comes from REST; it is reloaded when the tab opens.
 export function LogView({ active }: { active: boolean }) {
   const selectedRef = useRef<string | null>(null)
   const [sessions, setSessions] = useState<SessionSummary[]>([])

@@ -1,7 +1,7 @@
 """Run a session on a scene as fast as possible and write its event log as CSV.
 
-The same Session, model check and CSV export as the live system (FR-12), only without
-real-time pacing and with a throwaway SQLite log, so that FR-13 evaluation and the choice
+The same Session, model check and CSV export as the live system (FR-11), only without
+real-time pacing and with a throwaway SQLite log, so that FR-12 evaluation and the choice
 of the detection threshold do not take a minute of playback per scene and setting.
 
 Usage: uv run python -m rfea_backend.offline --scene eval1 --gamma 6 --out eval1_g6.csv

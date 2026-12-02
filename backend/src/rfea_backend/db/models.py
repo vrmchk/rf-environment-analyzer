@@ -1,4 +1,4 @@
-"""Event log tables (FR-9, FR-10, NFR-9): monitoring sessions and their events.
+"""Event log tables (FR-8, FR-9, NFR-9): monitoring sessions and their events.
 
 JSON columns are JSONB on PostgreSQL and plain JSON elsewhere (SQLite in unit tests).
 """

@@ -1,4 +1,4 @@
-"""PDF report of a session (FR-14): GET /api/sessions/{id}/report.pdf."""
+"""PDF report of a session (FR-13): GET /api/sessions/{id}/report.pdf."""
 
 import json
 import re

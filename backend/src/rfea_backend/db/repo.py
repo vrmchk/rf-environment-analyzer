@@ -89,7 +89,7 @@ class Repo:
             return [_event_dict(r) for r in rows]
 
     def events_csv(self, sid: str) -> str | None:
-        """FR-12: UTF-8, comma, dot decimals, ISO 8601; scene and parameters as # comments."""
+        """FR-11: UTF-8, comma, dot decimals, ISO 8601; scene and parameters as # comments."""
         s = self.get_session(sid)
         if s is None:
             return None

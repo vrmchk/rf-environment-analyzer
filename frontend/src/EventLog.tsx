@@ -1,7 +1,7 @@
 import { COLUMNS, type Sort } from './columns'
 import type { EventMessage } from './protocol'
 
-// Event log of a session (FR-10, FR-11). With onSort the headers sort the table.
+// Event log of a session (FR-9, FR-10). With onSort the headers sort the table.
 export function EventLog({
   events,
   sort,

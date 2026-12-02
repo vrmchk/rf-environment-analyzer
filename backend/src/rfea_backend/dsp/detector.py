@@ -1,4 +1,4 @@
-"""Signal detection in a waterfall row (thesis 3.4, FR-7).
+"""Signal detection in a waterfall row (thesis 3.4, FR-6).
 
 The noise level of a row is its median over frequency (3.9); a bin is occupied when it is
 more than gamma dB above it (3.10). Occupied bins form intervals; gaps of up to
@@ -22,7 +22,7 @@ receiver's anti-aliasing filter rolls off there, and spectral leakage of strong 
 near the edge produced false detections.
 
 Defaults (gamma 3 dB, 5-bin frequency smoothing, gaps up to 8 bins bridged, no time
-smoothing) were chosen by the FR-13 evaluation on scenes eval1 and eval2 and checked on
+smoothing) were chosen by the FR-12 evaluation on scenes eval1 and eval2 and checked on
 eval3 and eval4.
 """
 
@@ -33,7 +33,7 @@ import numpy as np
 
 @dataclass(frozen=True)
 class DetectorConfig:
-    gamma_db: float = 3.0  # chosen by FR-13 on scenes eval1, eval2 (3 vs 6 dB)
+    gamma_db: float = 3.0  # chosen by FR-12 on scenes eval1, eval2 (3 vs 6 dB)
     merge_gap: int = 8  # free bins bridged inside one signal (~8 kHz)
     min_bins: int = 3  # ~3 kHz at 977 Hz per bin
     sidelobe_db: float = 10.0

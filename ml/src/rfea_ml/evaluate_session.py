@@ -1,4 +1,4 @@
-"""FR-13: compare a session's CSV export (FR-12) with the reference annotations of its scene.
+"""FR-12: compare a session's CSV export (FR-11) with the reference annotations of its scene.
 
 Matching. An event has no end time (it is written when the stopping rule decides), so the
 box IoU of thesis (3.25) cannot be computed from the log. An event is matched to an

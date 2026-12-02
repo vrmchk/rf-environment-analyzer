@@ -57,5 +57,5 @@ def test_stored_params_take_gamma_from_the_session() -> None:
     session = Session(dummy_source, "any", SessionParams(gamma_db=6, tau=0.9, k_max=10),
                       dummy_emit, detector=DetectorConfig(gamma_db=3, merge_gap=4))  # fmt: skip
     p = session.stored_params()
-    assert (p["gamma_db"], p["tau"], p["k_max"]) == (6, 0.9, 10)  # FR-7, FR-8 from the session
+    assert (p["gamma_db"], p["tau"], p["k_max"]) == (6, 0.9, 10)  # FR-6, FR-7 from the session
     assert p["merge_gap"] == 4 and p["min_rows"] == 3  # the rest of the detector and tracker

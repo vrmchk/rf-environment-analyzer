@@ -53,7 +53,7 @@ export interface TracksMessage {
   tracks: TrackItem[]
 }
 
-// A log entry (FR-10): written when the stopping rule decides or the signal is lost.
+// A log entry (FR-9): written when the stopping rule decides or the signal is lost.
 export interface EventMessage {
   type: 'event'
   session_id: string
