@@ -42,4 +42,16 @@ def test_evaluate_counts_outcomes() -> None:
     assert c["decided_accuracy"] == 1.0
     assert r["classification"]["< 0"]["unknown"] == 1.0
     assert r["outside_training"] == {"signals": 1, "detected": 1, "unknown": 0.0,
-                                     "called": {"AM-SSB": 1}}  # fmt: skip
+                                     "unknown_count": 0, "called": {"AM-SSB": 1}}  # fmt: skip
+    # counts over all annotated signals of the training classes (one missed: no event at 3-4 s)
+    assert c["counts"] == {"correct": 1, "wrong": 0, "unknown": 1, "missed": 1}
+    assert c["end_to_end"] == 1 / 3
+
+
+def test_full_latency_runs_from_the_signal_start_to_the_decision() -> None:
+    refs = [ref(1.0, 3.0, 100, 200), ref(2.0, 4.0, 300, 400), ref(0.0, 5.0, 500, 600)]
+    events = [event(1.2, 150, 100), event(2.5, 350, 100),  # decided 0.1 s after detection
+              event(0.5, 550, 100, "unknown", None, 20)]  # fmt: skip
+    fl = evaluate(events, refs)["full_latency"]
+    assert fl["decided"]["n"] == 2 and fl["decided"]["median_s"] == 0.45  # (0.3 + 0.6) / 2
+    assert fl["unknown"] == {"n": 1, "median_s": 0.6, "p95_s": 0.6}
