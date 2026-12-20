@@ -12,9 +12,14 @@ Pairs are taken greedily by IoU_f, one event per signal.
 Metrics:
   detection: precision and recall of events vs annotated signals, recall by SNR group,
     detection delay (detected - signal start);
+  full latency per matched event: decision time - signal start in the annotation, median
+    and 95th percentile, for decided classes and for "unknown" separately (two medians of
+    detection delay and observation time do not add up to the median latency);
   classification, signals of the training classes that were detected: share identified
     correctly, wrong and unknown; accuracy of the decided ones; frames and time to the
-    decision; by SNR group and by class; confusion matrix;
+    decision; by SNR group and by class; confusion matrix; also counts over all annotated
+    signals of the training classes (correct / wrong / unknown / missed) and the end-to-end
+    effectiveness correct / all of them;
   signals outside the training classes: share unknown and what they were called.
 SNR is the annotation's, i.e. the SNR the classifier sees after decimation (scenes.py).
 
@@ -134,6 +139,19 @@ def evaluate(events: list[dict], refs: list[dict]) -> dict:
     delays = [by_ref[j]["detected_at_s"] - refs[j]["start_s"] for j in by_ref]
     det["delay_s_median"] = round(float(np.median(delays)), 3) if delays else None
 
+    def spread(values: list[float]) -> dict:
+        if not values:
+            return {"n": 0, "median_s": None, "p95_s": None}
+        return {"n": len(values), "median_s": round(float(np.median(values)), 3),
+                "p95_s": round(float(np.percentile(values, 95)), 3)}  # fmt: skip
+
+    latency = {
+        k: [by_ref[j]["decided_at_s"] - refs[j]["start_s"] for j in by_ref
+            if (by_ref[j]["status"] == "unknown") == (k == "unknown")]
+        for k in ("decided", "unknown")
+    }  # fmt: skip
+    full_latency = {k: spread(v) for k, v in latency.items()}
+
     def outcomes(idx: list[int]) -> dict:
         found = [j for j in idx if j in by_ref]
         res = Counter()
@@ -149,6 +167,9 @@ def evaluate(events: list[dict], refs: list[dict]) -> dict:
         decided = res["correct"] + res["wrong"]
         return {
             "signals": len(idx), "detected": len(found),
+            "counts": {"correct": res["correct"], "wrong": res["wrong"],
+                       "unknown": res["unknown"], "missed": len(idx) - len(found)},
+            "end_to_end": _share(res["correct"], len(idx)),
             "correct": _share(res["correct"], len(found)),
             "wrong": _share(res["wrong"], len(found)),
             "unknown": _share(res["unknown"], len(found)),
@@ -168,6 +189,7 @@ def evaluate(events: list[dict], refs: list[dict]) -> dict:
     ood_found = [j for j in ood if j in by_ref]
     return {
         "detection": det,
+        "full_latency": full_latency,
         "classification": cls,
         "per_class": per_class,
         "confusion": {k: dict(v) for k, v in confusion.items()},
@@ -177,6 +199,7 @@ def evaluate(events: list[dict], refs: list[dict]) -> dict:
             "unknown": _share(
                 sum(by_ref[j]["status"] == "unknown" for j in ood_found), len(ood_found)
             ),
+            "unknown_count": sum(by_ref[j]["status"] == "unknown" for j in ood_found),
             "called": dict(Counter(by_ref[j]["label"] or "unknown" for j in ood_found)),
         },  # fmt: skip
     }
@@ -195,7 +218,29 @@ def summary(name: str, header: dict, r: dict) -> str:
         f"median delay {d['delay_s_median']} s.", "",
         "| SNR | Recall, % |", "|---|---|",
         *(f"| {g} | {pct(v)} |" for g, v in d["recall_by_group"].items()), "",
-        "## Classification of detected signals of the training classes", "",
+        "## Classification of detected signals of the training classes",
+    ]  # fmt: skip
+    lines += [
+        "",
+        "Counts over all annotated signals of the training classes (correct / wrong / unknown /"
+        " missed), end-to-end = correct / all:",
+        "",
+        "| Group | Signals | Correct | Wrong | Unknown | Missed | End-to-end, % |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for g, o in r["classification"].items():
+        c = o["counts"]
+        lines.append(
+            f"| {g} | {o['signals']} | {c['correct']} | {c['wrong']} | {c['unknown']} "
+            f"| {c['missed']} | {pct(o['end_to_end'])} |"
+        )
+    fl = r["full_latency"]
+    lines += [
+        "",
+        "Full latency, signal start -> decision, s: "
+        + "; ".join(f"{k} n={v['n']} median {v['median_s']} p95 {v['p95_s']}"
+                    for k, v in fl.items()),
+        "",
         "| Group | Signals | Detected | Correct, % | Wrong, % | Unknown, % | Decided accuracy, % "
         "| Frames (median) | Time, s (median) |",
         "|---|---|---|---|---|---|---|---|---|",
@@ -236,7 +281,14 @@ def main() -> None:
         _write(root / path.stem, path.stem, header, evaluate(events, refs))
         # pooled over the scenes: shift each scene in time so that they cannot match across
         shift = 1e6 * k
-        all_events += [e | {"detected_at_s": e["detected_at_s"] + shift} for e in events]
+        all_events += [
+            e
+            | {
+                "detected_at_s": e["detected_at_s"] + shift,
+                "decided_at_s": e["decided_at_s"] + shift,
+            }
+            for e in events
+        ]
         all_refs += [r | {"start_s": r["start_s"] + shift, "end_s": r["end_s"] + shift}
                      for r in refs]  # fmt: skip
     if a.name and len(a.csv) > 1:
